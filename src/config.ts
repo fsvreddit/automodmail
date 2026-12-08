@@ -14,7 +14,7 @@ export interface SearchOption {
 
 export interface ResponseRule {
     rule_friendly_name?: string;
-    is_reply?: boolean;
+    is_reply?: boolean | "any";
     is_first_user_reply?: boolean;
     time_since_last_new_conversation?: string;
     time_since_last_user_message?: string;
@@ -107,7 +107,7 @@ const schema: JSONSchemaType<ResponseRule[]> = {
         type: "object",
         properties: {
             rule_friendly_name: { type: "string", minLength: 1, nullable: true },
-            is_reply: { type: "boolean", nullable: true },
+            is_reply: { type: ["boolean", "string"], enum: [true, false, "any"], nullable: true },
             is_first_user_reply: { type: "boolean", nullable: true },
             time_since_last_new_conversation: { type: "string", nullable: true, pattern: dateComparatorPattern },
             time_since_last_user_message: { type: "string", nullable: true, pattern: dateComparatorPattern },

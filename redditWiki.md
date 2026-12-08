@@ -30,7 +30,7 @@ Modmail Automator supports a wide variety of checks on the modmail properties as
 
 ## Modmail properties
 
-`is_reply` checks to see if the message is a reply or the original message, taking a value of true or false. If this is not entered, the rule will only act on the initial message. `is_first_user_reply` works similarly, but will only handle the first reply from the user that the modmail thread is about. This can be useful to allow autoresponses once but not indefinitely.
+`is_reply` checks to see if the message is a reply or the original message, taking a value of true or false. If this is not entered, the rule will only act on the initial message. Use `is_reply: any` to make the rule act on both the initial message and replies, so you don't need two copies of the same rule. `is_first_user_reply` works similarly, but will only handle the first reply from the user that the modmail thread is about. This can be useful to allow autoresponses once but not indefinitely.
 
 `subject` matches the subject of the incoming modmail, and performs a match on the term or terms included. Likewise `body` matches the body of the incoming modmail.
 
@@ -48,7 +48,7 @@ All four of these can also support negation e.g. `~subject`. If you use negation
 
 Like Automod, you can also use `subject+body`, `~subject+body`, `body+subject` or `~body+subject` to check both fields at the same time. For `subject+body`, a check passes if either subject or body match. for `~subject+body`, the check passes if neither matches.
 
-'Body' refers to the message body of the latest message when is_reply is true.
+'Body' refers to the message body of the latest message when the rule acts on a reply (`is_reply: true` or `is_reply: any`).
 
 ### Modifiers
 

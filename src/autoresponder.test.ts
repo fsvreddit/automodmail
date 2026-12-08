@@ -1,7 +1,7 @@
 /* eslint-disable vitest/no-conditional-expect */
 /* eslint-disable camelcase */
 import { addDays, addMinutes, addMonths, addWeeks, addYears } from "date-fns";
-import { applyReplyPlaceholders, checkRule, checkTextMatch, meetsDateThreshold, meetsNumericThreshold, RuleMatchContext, type CheckRuleOptions } from "./autoresponder.js";
+import { applyReplyPlaceholders, checkRule, checkTextMatch, meetsDateThreshold, meetsNumericThreshold, ruleAppliesToMessage, RuleMatchContext, type CheckRuleOptions } from "./autoresponder.js";
 import { parseRules } from "./config.js";
 import { AppSettings } from "./settings.js";
 
@@ -478,4 +478,43 @@ test("applyReplyPlaceholders works correctly for target kind and permalink", () 
 
     expect(output1).toEqual("post");
     expect(output2).toEqual("https://reddit.com/r/example/comments/abc123/example_post/");
+});
+
+test("is_reply controls whether a rule applies to initial messages and replies", () => {
+    const [notSet, falseRule, trueRule, anyRule, firstUserReply] = parseRules(`---
+private_reply: a
+---
+is_reply: false
+private_reply: a
+---
+is_reply: true
+private_reply: a
+---
+is_reply: any
+private_reply: a
+---
+is_first_user_reply: true
+private_reply: a
+---`);
+
+    const cases = [
+        { rule: notSet, initial: true, reply: false, firstUserReplyResult: false },
+        { rule: falseRule, initial: true, reply: false, firstUserReplyResult: false },
+        { rule: trueRule, initial: false, reply: true, firstUserReplyResult: true },
+        { rule: anyRule, initial: true, reply: true, firstUserReplyResult: true },
+        { rule: firstUserReply, initial: false, reply: false, firstUserReplyResult: true },
+    ];
+
+    for (const { rule, initial, reply, firstUserReplyResult } of cases) {
+        expect(ruleAppliesToMessage(rule, true, false)).toEqual(initial);
+        expect(ruleAppliesToMessage(rule, false, false)).toEqual(reply);
+        expect(ruleAppliesToMessage(rule, false, true)).toEqual(firstUserReplyResult);
+    }
+});
+
+test("is_reply rejects values other than true, false or any", () => {
+    expect(() => parseRules(`---
+is_reply: sometimes
+private_reply: a
+---`)).toThrow("is_reply");
 });

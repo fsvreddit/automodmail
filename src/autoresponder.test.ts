@@ -1,7 +1,7 @@
 /* eslint-disable vitest/no-conditional-expect */
 /* eslint-disable camelcase */
 import { addDays, addMinutes, addMonths, addWeeks, addYears } from "date-fns";
-import { applyReplyPlaceholders, checkRule, checkTextMatch, meetsDateThreshold, meetsNumericThreshold, RuleMatchContext, type CheckRuleOptions } from "./autoresponder.js";
+import { applyReplyPlaceholders, checkRule, checkTextMatch, meetsDateThreshold, meetsNumericThreshold, ruleAppliesToMessage, RuleMatchContext, type CheckRuleOptions } from "./autoresponder.js";
 import { parseRules } from "./config.js";
 import { AppSettings } from "./settings.js";
 
@@ -479,3 +479,54 @@ test("applyReplyPlaceholders works correctly for target kind and permalink", () 
     expect(output1).toEqual("post");
     expect(output2).toEqual("https://reddit.com/r/example/comments/abc123/example_post/");
 });
+
+const initialMessage = { isFirstMessage: true, isFirstUserReply: false };
+const firstUserReply = { isFirstMessage: false, isFirstUserReply: true };
+const laterReply = { isFirstMessage: false, isFirstUserReply: false };
+
+test("Rule without is_reply only applies to the initial message", () => {
+    const rule = parseSingleRule("");
+    expect(ruleAppliesToMessage(rule, initialMessage)).toBeTruthy();
+    expect(ruleAppliesToMessage(rule, firstUserReply)).toBeFalsy();
+    expect(ruleAppliesToMessage(rule, laterReply)).toBeFalsy();
+});
+
+test("is_reply: false only applies to the initial message", () => {
+    const rule = parseSingleRule("is_reply: false");
+    expect(ruleAppliesToMessage(rule, initialMessage)).toBeTruthy();
+    expect(ruleAppliesToMessage(rule, firstUserReply)).toBeFalsy();
+    expect(ruleAppliesToMessage(rule, laterReply)).toBeFalsy();
+});
+
+test("is_reply: true only applies to replies", () => {
+    const rule = parseSingleRule("is_reply: true");
+    expect(ruleAppliesToMessage(rule, initialMessage)).toBeFalsy();
+    expect(ruleAppliesToMessage(rule, firstUserReply)).toBeTruthy();
+    expect(ruleAppliesToMessage(rule, laterReply)).toBeTruthy();
+});
+
+test("is_reply: any applies to the initial message and replies", () => {
+    const rule = parseSingleRule("is_reply: any");
+    expect(ruleAppliesToMessage(rule, initialMessage)).toBeTruthy();
+    expect(ruleAppliesToMessage(rule, firstUserReply)).toBeTruthy();
+    expect(ruleAppliesToMessage(rule, laterReply)).toBeTruthy();
+});
+
+test("is_first_user_reply only applies to the user's first reply", () => {
+    const rule = parseSingleRule("is_first_user_reply: true");
+    expect(ruleAppliesToMessage(rule, initialMessage)).toBeFalsy();
+    expect(ruleAppliesToMessage(rule, firstUserReply)).toBeTruthy();
+    expect(ruleAppliesToMessage(rule, laterReply)).toBeFalsy();
+});
+
+test("is_reply rejects values other than true, false or any", () => {
+    expect(() => parseSingleRule("is_reply: sometimes")).toThrow("is_reply");
+});
+
+function parseSingleRule (checks: string) {
+    const [rule] = parseRules(`---
+${checks}
+private_reply: Test
+---`);
+    return rule;
+}

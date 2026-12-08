@@ -1,5 +1,9 @@
 ## Release History
 
+### Unreleased
+
+- Add `is_reply: any`, which makes a rule act on both the initial message and replies
+
 ### v1.10.3
 
 - Added further mitigations against duplicate messages

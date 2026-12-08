@@ -152,7 +152,7 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
     let rules = parseRules(rulesYaml);
 
     // Narrow down to eligible rules
-    rules = rules.filter(rule => ruleAppliesToMessage(rule, isFirstMessage, isFirstUserReply));
+    rules = rules.filter(rule => ruleAppliesToMessage(rule, { isFirstMessage, isFirstUserReply }));
 
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     rules = rules.filter(rule => !rule.author || ((rule.author && !rule.author.is_moderator) || (rule.author.is_moderator && isMod)));
@@ -1031,7 +1031,7 @@ export function meetsDateThreshold (input: Date, threshold: string, defaultOpera
  * Whether a rule should be checked for this message, based on its `is_reply` and `is_first_user_reply` settings.
  * `is_reply: any` makes a rule apply to both the initial message and replies.
  */
-export function ruleAppliesToMessage (rule: ResponseRule, isFirstMessage: boolean, isFirstUserReply: boolean): boolean {
+export function ruleAppliesToMessage (rule: ResponseRule, { isFirstMessage, isFirstUserReply }: { isFirstMessage: boolean; isFirstUserReply: boolean }): boolean {
     if (rule.is_reply === "any") {
         return true;
     }

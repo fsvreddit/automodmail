@@ -48,7 +48,7 @@ All four of these can also support negation e.g. `~subject`. If you use negation
 
 Like Automod, you can also use `subject+body`, `~subject+body`, `body+subject` or `~body+subject` to check both fields at the same time. For `subject+body`, a check passes if either subject or body match. for `~subject+body`, the check passes if neither matches.
 
-'Body' refers to the message body of the latest message when the rule acts on a reply (`is_reply: true` or `is_reply: any`).
+'Body' always refers to the message body of the latest message.
 
 ### Modifiers
 

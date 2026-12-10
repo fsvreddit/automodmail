@@ -8,7 +8,7 @@ Modmail Automator is open source. [You can find it on Github here](https://githu
 
 For older releases please see the [full change log](https://github.com/fsvreddit/automodmail/blob/main/changelog.md).
 
-### v1.11.2
+### v1.12.0
 
 - Add ability to check for temporary vs. permanent bans
 - Add ability to notify moderators of future updates

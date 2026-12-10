@@ -1,6 +1,6 @@
 import { settings } from "@devvit/web/server";
 
-export enum AppSettingName {
+export enum AppSetting {
     Rules = "rules",
     GlobalUserIgnoreList = "globalUserIgnoreList",
     BackupToWikiPage = "backupToWikiPage",
@@ -10,6 +10,7 @@ export enum AppSettingName {
     Locale = "locale",
     PostString = "postString",
     CommentString = "commentString",
+    UpgradeNotifier = "upgradeNotifierEnabled",
 }
 
 export interface AppSettings {
@@ -22,6 +23,7 @@ export interface AppSettings {
     locale: [string];
     postString?: string;
     commentString?: string;
+    upgradeNotifierEnabled: boolean;
 }
 
 export const defaultSignoff = "*This is an automatic response. If you need more assistance, please reply to this message and a human moderator will review your request.*";

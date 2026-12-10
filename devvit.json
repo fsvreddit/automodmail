@@ -91,10 +91,18 @@
                         "helpText": "If you prefer to use a different term to the default for the chosen language, enter it here."
                     }
                 }
+            },
+            "upgradeNotifierEnabled": {
+                "type": "boolean",
+                "label": "Enable upgrade notifications",
+                "helpText": "Receive notifications when a new version of the Modmail Automator is available.",
+                "defaultValue": true
             }
         }
     },
     "triggers": {
+        "onAppInstall": "/internal/triggers/app-install",
+        "onAppUpgrade": "/internal/triggers/app-upgrade",
         "onModMail": "/internal/triggers/modmail",
         "onCommentDelete": "/internal/triggers/comment-delete",
         "onPostDelete": "/internal/triggers/post-delete"
@@ -102,7 +110,8 @@
     "scheduler": {
         "tasks": {
             "actOnMessageAfterDelay": "/internal/tasks/act-on-message-after-delay",
-            "saveRulesToWikiPage": "/internal/tasks/save-rules-to-wiki-page"
+            "saveRulesToWikiPage": "/internal/tasks/save-rules-to-wiki-page",
+            "upgradeNotifier": "/internal/tasks/upgrade-notifier"
         }
     }
 }

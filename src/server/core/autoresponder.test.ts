@@ -473,6 +473,7 @@ test("applyReplyPlaceholders works correctly for target kind and permalink", () 
         rules: "",
         signoff: "",
         postString: "",
+        upgradeNotifierEnabled: false,
     };
 
     const output1 = applyReplyPlaceholders(input1, ruleMatchContext, "testuser", "testsubreddit", "", settings);

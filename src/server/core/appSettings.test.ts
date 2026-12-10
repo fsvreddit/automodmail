@@ -1,7 +1,7 @@
-import { AppSettingName, AppSettings } from "./appSettings.js";
+import { AppSetting, AppSettings } from "./appSettings.js";
 
 test("Settings interface matches enum", () => {
-    const enumValues = Object.values(AppSettingName) as string[];
+    const enumValues = Object.values(AppSetting) as string[];
 
     const object: AppSettings = {
         rules: "",
@@ -13,6 +13,7 @@ test("Settings interface matches enum", () => {
         secondsDelayBeforeSend: 0,
         postString: "",
         signoff: "",
+        upgradeNotifierEnabled: false,
     };
 
     const interfaceKeys = Object.keys(object);

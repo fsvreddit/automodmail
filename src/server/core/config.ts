@@ -1,25 +1,10 @@
 /* eslint-disable @stylistic/quote-props */
 /* eslint-disable camelcase */
-import { vi } from "vitest";
-
-vi.hoisted(() => {
-    // @ts-expect-error config stub for tests
-    globalThis.devvit = { config: {} };
-});
-
-vi.mock("@devvit/web/server", () => ({
-    context: {
-        subredditId: "t5_test",
-        subredditName: "BotBouncer",
-    },
-    redis: {},
-}));
-
 import { parseAllDocuments } from "yaml";
 import Ajv, { JSONSchemaType } from "ajv";
 import { dateComparatorPattern, numericComparatorPattern } from "./autoresponder.js";
-import { ModActionType } from "@devvit/public-api";
-import { compact } from "./utility.js";
+import { ModActionType } from "@devvit/web/server";
+import { compact } from "lodash-es";
 
 export interface SearchOption {
     search_method?: string;
@@ -81,7 +66,8 @@ export interface ResponseRule {
         is_contributor?: boolean;
         is_moderator?: boolean;
         is_shadowbanned?: boolean;
-        is_banned?: boolean | "permanent" | "temporary";
+        is_banned?: boolean;
+        ban_duration?: "temporary" | "permanent";
         set_flair?: {
             override_flair?: boolean;
             set_flair_text?: string;
@@ -303,6 +289,7 @@ const schema: JSONSchemaType<ResponseRule[]> = {
                     is_moderator: { type: "boolean", nullable: true },
                     is_shadowbanned: { type: "boolean", nullable: true },
                     is_banned: { type: "boolean", nullable: true },
+                    ban_duration: { type: "string", nullable: true, enum: ["temporary", "permanent"] },
                     set_flair: {
                         type: "object",
                         properties: {
@@ -587,6 +574,10 @@ export function validateRule (rule: ResponseRule): string {
             } catch {
                 return "Invalid author ~name regex";
             }
+        }
+
+        if (rule.author.ban_duration !== undefined && !rule.author.is_banned) {
+            return "Ban duration cannot be specified without an is_banned check";
         }
     }
 

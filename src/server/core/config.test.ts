@@ -1,4 +1,19 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { vi } from "vitest";
+
+vi.hoisted(() => {
+    // @ts-expect-error config stub for tests
+    globalThis.devvit = { config: {} };
+});
+
+vi.mock("@devvit/web/server", () => ({
+    context: {
+        subredditId: "t5_test",
+        subredditName: "BotBouncer",
+    },
+    redis: {},
+}));
+
 import { parseRules } from "./config.js";
 
 test("Simple valid", () => {

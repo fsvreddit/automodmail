@@ -1,6 +1,21 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /* eslint-disable vitest/no-conditional-expect */
 /* eslint-disable camelcase */
+import { vi } from "vitest";
+
+vi.hoisted(() => {
+    // @ts-expect-error config stub for tests
+    globalThis.devvit = { config: {} };
+});
+
+vi.mock("@devvit/web/server", () => ({
+    context: {
+        subredditId: "t5_test",
+        subredditName: "BotBouncer",
+    },
+    redis: {},
+}));
+
 import { addDays, addMinutes, addMonths, addWeeks, addYears } from "date-fns";
 import { applyReplyPlaceholders, checkRule, checkTextMatch, meetsDateThreshold, meetsNumericThreshold, RuleMatchContext, type CheckRuleOptions } from "./autoresponder.js";
 import { parseRules } from "./config.js";

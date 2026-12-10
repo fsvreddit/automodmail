@@ -3,6 +3,7 @@ import { AppSetting, SchedulerJob } from ".";
 import { UpgradeNotifierData } from "@fsvreddit/fsv-devvit-web-helpers";
 
 export async function handleInstallOrUpgrade () {
+    console.log("Handling install or upgrade");
     const currentJobs = await scheduler.listJobs();
 
     const validJobNames = Object.values(SchedulerJob) as string[];
@@ -21,4 +22,6 @@ export async function handleInstallOrUpgrade () {
             settingName: AppSetting.UpgradeNotifier,
         },
     });
+
+    console.log(`Scheduled upgrade notifier job at ${randomHour}:${randomMinute}`);
 }

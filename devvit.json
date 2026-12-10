@@ -47,7 +47,7 @@
             "secondsDelayBeforeSend": {
                 "type": "number",
                 "label": "Number of seconds to wait before acting on modmails",
-                "helpText": "Acts on modmails after a delay, may be useful if you need other modmail bots to run first.",
+                "helpText": "Acts on modmails after a delay, may be useful if you need other modmail apps to run first.",
                 "defaultValue": 0
             },
             "group_LanguageOptions": {

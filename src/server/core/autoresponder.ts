@@ -1,7 +1,7 @@
 /* eslint-disable camelcase */
 import { context, ConversationData, MessageData, ModAction, reddit, redis, scheduler, User, UserFlair, UserSocialLink } from "@devvit/web/server";
 import { isT1, isT3, OnModMailRequest } from "@devvit/web/shared";
-import { AppSettings, Language, ResponseRule, SchedulerJob, SearchOption, compact, defaultSignoff, getAllSettings, languageFromString, parseRules, wasThingDeleted } from ".";
+import { AppSettings, Language, ResponseRule, SchedulerJob, SearchOption, defaultSignoff, getAllSettings, languageFromString, parseRules, wasThingDeleted } from ".";
 import { formatDistanceToNow, addSeconds, subMinutes, subHours, subDays, subWeeks, subMonths, subYears, formatRelative, addMinutes } from "date-fns";
 import pluralize from "pluralize";
 import markdownEscape from "markdown-escape";
@@ -9,6 +9,7 @@ import json2md from "json2md";
 import escapeStringRegexp from "escape-string-regexp";
 import { hasEventBeenHandled, isContributor, isModerator } from "@fsvreddit/fsv-devvit-web-helpers";
 import { ActOnMessageAfterDelayJobData } from "../tasks";
+import { compact } from "lodash-es";
 
 export const numericComparatorPattern = "^(<|>|<=|>=|=)?\\s?(\\d+)$";
 export const dateComparatorPattern = "^(<|>|<=|>=)?\\s?(\\d+)\\s(minute|hour|day|week|month|year)s?$";
@@ -817,11 +818,11 @@ export async function checkRule (rule: ResponseRule, opts: CheckRuleOptions): Pr
             }
 
             const banIsTemporary = userBanDetails.some(ban => ban.daysLeft !== undefined);
-            if (rule.author.is_banned === "temporary" && !banIsTemporary) {
+            if (rule.author.ban_duration === "temporary" && !banIsTemporary) {
                 logDebug(rule.verbose_logs, "User is not temporarily banned, skipping rule.", result.verboseLogs);
                 return result;
             }
-            if (rule.author.is_banned === "permanent" && banIsTemporary) {
+            if (rule.author.ban_duration === "permanent" && banIsTemporary) {
                 logDebug(rule.verbose_logs, "User is not permanently banned, skipping rule.", result.verboseLogs);
                 return result;
             }

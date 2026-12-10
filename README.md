@@ -8,6 +8,11 @@ Modmail Automator is open source. [You can find it on Github here](https://githu
 
 For older releases please see the [full change log](https://github.com/fsvreddit/automodmail/blob/main/changelog.md).
 
+### v1.11.2
+
+- Fixed an issue with incorrect formatting of username placeholders when formatting URLs for internal mod use
+- Devvit Web migration
+
 ### v1.11.1
 
 - Fix broken `is_moderator` check for the author

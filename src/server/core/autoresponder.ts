@@ -1127,7 +1127,8 @@ export function applyReplyPlaceholders (input: string, matchedRule: RuleMatchCon
     let replyMessage = input;
 
     replyMessage = replyMessage.replaceAll("u/{{author}}", `u/${username}`);
-    replyMessage = replyMessage.replaceAll("{{author}}", markdownEscape(username));
+    replyMessage = replyMessage.replaceAll("={{author}}", `=${username}`);
+    replyMessage = replyMessage.replaceAll("{{author}}", ` ${markdownEscape(username)}`);
     replyMessage = replyMessage.replaceAll("r/{{subreddit}}", `r/${subredditName}`);
     replyMessage = replyMessage.replaceAll("{{subreddit}}", markdownEscape(subredditName));
 

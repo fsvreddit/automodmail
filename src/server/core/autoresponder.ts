@@ -1,20 +1,14 @@
 /* eslint-disable camelcase */
-import { ConversationData, MessageData, ModAction, ScheduledJobEvent, TriggerContext, User, UserFlair, UserSocialLink } from "@devvit/public-api";
-import { ModMail } from "@devvit/protos";
-import { isCommentId, isLinkId } from "@devvit/public-api/types/tid.js";
-import { ResponseRule, SearchOption, parseRules } from "./config.js";
+import { context, ConversationData, MessageData, ModAction, reddit, redis, scheduler, User, UserFlair, UserSocialLink } from "@devvit/web/server";
+import { isT1, isT3, OnModMailRequest } from "@devvit/web/shared";
+import { AppSettings, Language, ResponseRule, SchedulerJob, SearchOption, compact, defaultSignoff, getAllSettings, languageFromString, parseRules, wasThingDeleted } from ".";
 import { formatDistanceToNow, addSeconds, subMinutes, subHours, subDays, subWeeks, subMonths, subYears, formatRelative, addMinutes } from "date-fns";
-import { isBanned, isContributor, isModerator } from "devvit-helpers";
-import { Language, languageFromString } from "./i18n.js";
 import pluralize from "pluralize";
-import _ from "lodash";
-import { AppSettings, defaultSignoff, getAllSettings } from "./settings.js";
 import markdownEscape from "markdown-escape";
 import json2md from "json2md";
-import { wasThingDeleted } from "./deletions.js";
 import escapeStringRegexp from "escape-string-regexp";
-import { hasTriggerBeenHandled } from "@fsvreddit/fsv-devvit-helpers";
-import { SchedulerJob } from "./constants.js";
+import { hasEventBeenHandled, isBanned, isContributor, isModerator } from "@fsvreddit/fsv-devvit-web-helpers";
+import { ActOnMessageAfterDelayJobData } from "../tasks";
 
 export const numericComparatorPattern = "^(<|>|<=|>=|=)?\\s?(\\d+)$";
 export const dateComparatorPattern = "^(<|>|<=|>=)?\\s?(\\d+)\\s(minute|hour|day|week|month|year)s?$";
@@ -44,7 +38,7 @@ export interface RuleMatchContext {
     includeSignoff: boolean;
 }
 
-interface ModmailAction {
+export interface ModmailAction {
     conversationId: string;
     username: string;
     reply?: string;
@@ -74,21 +68,20 @@ function getSortedMessages (conversation: ConversationData): MessageData[] {
 /**
  * Handles the Devvit trigger that fires on any new Modmail Receive events.
  * @param event The trigger event
- * @param context Context
  */
-export async function onModmailReceiveEvent (event: ModMail, context: TriggerContext) {
+export async function handleModmail (event: OnModMailRequest) {
     console.log(`Received modmail trigger event for ${event.conversationId}.`);
 
     if (!event.messageAuthor) {
         return;
     }
 
-    if (await hasTriggerBeenHandled(context.redis, event.messageId)) {
+    if (await hasEventBeenHandled(`message:${event.messageId}`, { expiration: addMinutes(new Date(), 5) })) {
         console.log(`Already processed this message. Quitting. ${event.messageId}`);
         return;
     }
 
-    const settings = await getAllSettings(context);
+    const settings = await getAllSettings();
     const globalUserIgnoreList = settings.globalUserIgnoreList ?? "";
     const usersToIgnore = globalUserIgnoreList.split(",").map(user => user.trim().toLowerCase()).filter(user => user.length > 0);
 
@@ -97,7 +90,7 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
         return;
     }
 
-    const conversationResponse = await context.reddit.modMail.getConversation({
+    const conversationResponse = await reddit.modMail.getConversation({
         conversationId: event.conversationId,
     });
 
@@ -116,7 +109,7 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
     const messagesInConversation = getSortedMessages(conversationResponse.conversation);
 
     const firstMessage = messagesInConversation[0];
-    if (!firstMessage.id) {
+    if (!firstMessage?.id) {
         return;
     }
 
@@ -140,12 +133,10 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
 
     const isFirstUserReply = !isFirstMessage && currentMessage.id === messagesInConversation.find(message => message.id !== firstMessage.id && message.author?.name === participantName)?.id;
 
-    const subredditName = context.subredditName ?? await context.reddit.getCurrentSubredditName();
-
     const { isAdmin } = currentMessage.author;
     let isMod = false;
     if (currentMessage.author.name) {
-        isMod = await isModerator(context.reddit, subredditName, currentMessage.author.name);
+        isMod = await isModerator(context.subredditName, currentMessage.author.name);
     }
 
     const rulesYaml = settings.rules ?? "";
@@ -170,7 +161,7 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
 
     let participant: User | undefined;
     try {
-        participant = await context.reddit.getUserByUsername(conversationResponse.conversation.participant.name);
+        participant = await reddit.getUserByUsername(conversationResponse.conversation.participant.name);
     } catch {
         //
     }
@@ -189,7 +180,7 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
 
     let subKarma: { fromPosts?: number; fromComments?: number } | undefined;
     try {
-        subKarma = await context.reddit.getUserKarmaFromCurrentSubreddit(conversationResponse.conversation.participant.name);
+        subKarma = await reddit.getUserKarmaFromCurrentSubreddit(conversationResponse.conversation.participant.name);
     } catch {
         console.log(`Failed to get subreddit karma for user: ${conversationResponse.conversation.participant.name}`);
     }
@@ -212,7 +203,7 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
     // Sort rules by priority descending.
     rules.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
     for (const rule of rules) {
-        const ruleResult = await checkRule(context, rule, ruleCheckOpts);
+        const ruleResult = await checkRule(rule, ruleCheckOpts);
         processedRules.push(ruleResult);
 
         if (ruleResult.ruleMatched) {
@@ -261,7 +252,7 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
             }
         }
 
-        await context.reddit.modMail.reply({
+        await reddit.modMail.reply({
             body: json2md(debugOutput),
             conversationId: conversationResponse.conversation.id,
             isInternal: true,
@@ -297,8 +288,8 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
     let userFlair: UserFlair | undefined;
 
     if (matchedRule.reply) {
-        userFlair ??= await participant?.getUserFlairBySubreddit(subredditName);
-        let replyMessage = applyReplyPlaceholders(matchedRule.reply, matchedRule, participantName, subredditName, userFlair?.flairText ?? "", settings);
+        userFlair ??= await participant?.getUserFlairBySubreddit(context.subredditName);
+        let replyMessage = applyReplyPlaceholders(matchedRule.reply, matchedRule, participantName, context.subredditName, userFlair?.flairText ?? "", settings);
 
         const signoff = settings.signoff ?? defaultSignoff;
         const includeSignoffForMods = settings.includeSignoffForMods;
@@ -310,13 +301,13 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
     }
 
     if (matchedRule.private_reply) {
-        userFlair ??= await participant?.getUserFlairBySubreddit(subredditName);
-        action.private_reply = applyReplyPlaceholders(matchedRule.private_reply, matchedRule, participantName, subredditName, userFlair?.flairText ?? "", settings);
+        userFlair ??= await participant?.getUserFlairBySubreddit(context.subredditName);
+        action.private_reply = applyReplyPlaceholders(matchedRule.private_reply, matchedRule, participantName, context.subredditName, userFlair?.flairText ?? "", settings);
     }
 
     if (matchedRule.add_modnote) {
-        userFlair ??= await participant?.getUserFlairBySubreddit(subredditName);
-        action.add_modnote = applyReplyPlaceholders(matchedRule.add_modnote, matchedRule, participantName, subredditName, userFlair?.flairText ?? "", settings);
+        userFlair ??= await participant?.getUserFlairBySubreddit(context.subredditName);
+        action.add_modnote = applyReplyPlaceholders(matchedRule.add_modnote, matchedRule, participantName, context.subredditName, userFlair?.flairText ?? "", settings);
         if (currentMessage.participatingAs === "moderator" && currentMessage.author.name) {
             action.add_modnote = action.add_modnote.replaceAll("{{mod-name}}", currentMessage.author.name);
         }
@@ -329,21 +320,19 @@ export async function onModmailReceiveEvent (event: ModMail, context: TriggerCon
     const sendAfterDelay = settings.secondsDelayBeforeSend;
     if (sendAfterDelay) {
         console.log(`Delayed action enabled. Will action modmail in ${sendAfterDelay} ${pluralize("second", sendAfterDelay)}`);
-        await context.scheduler.runJob<ActOnMessageAfterDelayJobData>({
+        await scheduler.runJob<ActOnMessageAfterDelayJobData>({
             name: SchedulerJob.ActOnMessageAfterDelay,
             data: { action: JSON.stringify(action), jobGuid: crypto.randomUUID() },
             runAt: addSeconds(new Date(), sendAfterDelay),
         });
     } else {
-        await actOnRule(action, context);
+        await actOnRule(action);
     }
 }
 
-async function actOnRule (action: ModmailAction, context: TriggerContext) {
-    const subredditName = context.subredditName ?? await context.reddit.getCurrentSubredditName();
-
+export async function actOnRule (action: ModmailAction) {
     if (action.reply) {
-        await context.reddit.modMail.reply({
+        await reddit.modMail.reply({
             body: action.reply,
             conversationId: action.conversationId,
             isInternal: false,
@@ -353,7 +342,7 @@ async function actOnRule (action: ModmailAction, context: TriggerContext) {
     }
 
     if (action.private_reply) {
-        await context.reddit.modMail.reply({
+        await reddit.modMail.reply({
             body: action.private_reply,
             conversationId: action.conversationId,
             isInternal: true,
@@ -365,7 +354,7 @@ async function actOnRule (action: ModmailAction, context: TriggerContext) {
     if (action.mute) {
         const muteHours = action.mute * 24;
         if (muteHours === 72 || muteHours === 168 || muteHours === 672) {
-            await context.reddit.modMail.muteConversation({
+            await reddit.modMail.muteConversation({
                 conversationId: action.conversationId,
                 numHours: muteHours,
             });
@@ -374,17 +363,17 @@ async function actOnRule (action: ModmailAction, context: TriggerContext) {
     }
 
     if (action.archive) {
-        await context.reddit.modMail.archiveConversation(action.conversationId);
+        await reddit.modMail.archiveConversation(action.conversationId);
         console.log("Conversation archived");
     }
 
     if (action.unban) {
-        await context.reddit.unbanUser(action.username, subredditName);
+        await reddit.unbanUser(action.username, context.subredditName);
         console.log("User unbanned");
     }
 
     if (action.approve_user) {
-        await context.reddit.approveUser(action.username, subredditName);
+        await reddit.approveUser(action.username, context.subredditName);
         console.log("User has been added as approved user");
     }
 
@@ -394,13 +383,13 @@ async function actOnRule (action: ModmailAction, context: TriggerContext) {
         if (!action.set_flair.override_flair) {
             let user: User | undefined;
             try {
-                user = await context.reddit.getUserByUsername(action.username);
+                user = await reddit.getUserByUsername(action.username);
             } catch {
                 //
             }
 
             if (user) {
-                currentFlair = await user.getUserFlairBySubreddit(subredditName);
+                currentFlair = await user.getUserFlairBySubreddit(context.subredditName);
                 if (currentFlair?.flairText) {
                     console.log("User already has a flair, and override_flair is not set. Cannot set flair.");
                     canSetFlair = false;
@@ -412,8 +401,8 @@ async function actOnRule (action: ModmailAction, context: TriggerContext) {
         }
 
         if (canSetFlair) {
-            await context.reddit.setUserFlair({
-                subredditName,
+            await reddit.setUserFlair({
+                subredditName: context.subredditName,
                 username: action.username,
                 text: action.set_flair.set_flair_text,
                 cssClass: action.set_flair.set_flair_css_class ?? currentFlair?.flairCssClass,
@@ -426,29 +415,13 @@ async function actOnRule (action: ModmailAction, context: TriggerContext) {
     }
 
     if (action.add_modnote) {
-        await context.reddit.addModNote({
-            subreddit: subredditName,
+        await reddit.addModNote({
+            subreddit: context.subredditName,
             user: action.username,
             note: action.add_modnote,
         });
         console.log("Mod note added");
     }
-}
-
-type ActOnMessageAfterDelayJobData = {
-    jobGuid: string;
-    action: string;
-};
-
-export async function actOnMessageAfterDelay (event: ScheduledJobEvent<ActOnMessageAfterDelayJobData>, context: TriggerContext) {
-    const jobGuid = event.data.jobGuid;
-    if (await hasTriggerBeenHandled(context.redis, `job:${jobGuid}`, { expiration: addMinutes(new Date(), 5) })) {
-        console.warn(`Send message job already handled, quitting. jobGuid: ${jobGuid}`);
-        return;
-    }
-
-    const action = JSON.parse(event.data.action) as ModmailAction;
-    await actOnRule(action, context);
 }
 
 function logDebug (verboseLogsEnabled: boolean | undefined, reason: string, verboseLogOutput: string[], match?: string[]) {
@@ -485,7 +458,7 @@ export interface CheckRuleOptions {
  * @param participant A user object, or undefined if a shadowbanned/suspended user
  * @returns An object that describes if the rule matched, and if so provides extra context for the rule actions and how it matched
  */
-export async function checkRule (context: TriggerContext | undefined, rule: ResponseRule, opts: CheckRuleOptions): Promise<RuleMatchContext> {
+export async function checkRule (rule: ResponseRule, opts: CheckRuleOptions): Promise<RuleMatchContext> {
     const result: RuleMatchContext = {
         ruleMatched: false,
         priority: rule.priority ?? 0,
@@ -500,8 +473,6 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
         verboseLogs: [],
         includeSignoff: rule.signoff ?? true,
     };
-
-    const subredditName = context?.subredditName ?? await context?.reddit.getCurrentSubredditName() ?? "";
 
     if (rule.rule_friendly_name) {
         logDebug(rule.verbose_logs, `Processing rule with name "${rule.rule_friendly_name}"`, result.verboseLogs);
@@ -692,7 +663,7 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
             }
 
             if (thresholdChecks.length > 0) {
-                logDebug(rule.verbose_logs, `Number of threshold checks matched: ${_.compact(thresholdChecks).length} of ${thresholdChecks.length} run`, result.verboseLogs);
+                logDebug(rule.verbose_logs, `Number of threshold checks matched: ${compact(thresholdChecks).length} of ${thresholdChecks.length} run`, result.verboseLogs);
                 // Satisfy Any Threshold: If no check came back true, quit.)
                 if (rule.author.satisfy_any_threshold && !thresholdChecks.includes(true)) {
                     logDebug(rule.verbose_logs, "Satisfy any threshold is set to true, therefore threshold checks not passed.", result.verboseLogs);
@@ -713,8 +684,8 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
                 }
             }
 
-            if (context && rule.author.is_contributor !== undefined) {
-                const userIsContributor = await isContributor(context.reddit, subredditName, opts.participant.username);
+            if (rule.author.is_contributor !== undefined) {
+                const userIsContributor = await isContributor(context.subredditName, opts.participant.username);
                 if (rule.author.is_contributor !== userIsContributor) {
                     logDebug(rule.verbose_logs, "Approved User check failed, skipping rule.", result.verboseLogs);
                     return result;
@@ -733,7 +704,7 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
             }
 
             if (rule.author.flair_text || rule.author.flair_css_class || rule.author["~flair_css_class"] || rule.author["~flair_text"]) {
-                const flair = await opts.participant.getUserFlairBySubreddit(subredditName);
+                const flair = await opts.participant.getUserFlairBySubreddit(context.subredditName);
                 if (!flair) {
                     logDebug(rule.verbose_logs, "User does not have flair, but flair checks exist. Skipping rule.", result.verboseLogs);
                     return result;
@@ -778,8 +749,8 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
                 logDebug(rule.verbose_logs, "Flair matched.", result.verboseLogs);
             }
 
-            if (context && rule.author.social_links) {
-                const socialLinks = await getUserSocialLinksCached(opts.participant, context).then(x => x.map(link => link.outboundUrl));
+            if (rule.author.social_links) {
+                const socialLinks = await getUserSocialLinksCached(opts.participant).then(x => x.map(link => link.outboundUrl));
                 if (!socialLinks.some(link => checkTextMatch(link, rule.author?.social_links, rule.author?.social_links_options))) {
                     logDebug(rule.verbose_logs, "Social links do not match.", result.verboseLogs);
                     return result;
@@ -788,8 +759,8 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
                 }
             }
 
-            if (context && rule.author["~social_links"]) {
-                const socialLinks = await getUserSocialLinksCached(opts.participant, context).then(x => x.map(link => link.outboundUrl));
+            if (rule.author["~social_links"]) {
+                const socialLinks = await getUserSocialLinksCached(opts.participant).then(x => x.map(link => link.outboundUrl));
                 if (socialLinks.some(link => checkTextMatch(link, rule.author?.["~social_links"], rule.author?.["~social_links_options"]))) {
                     logDebug(rule.verbose_logs, "Negated social links matched, so rule fails", result.verboseLogs);
                     return result;
@@ -832,8 +803,8 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
             return result;
         }
 
-        if (context && rule.author.is_banned !== undefined) {
-            const userIsBanned = await isBanned(context.reddit, subredditName, opts.username);
+        if (rule.author.is_banned !== undefined) {
+            const userIsBanned = await isBanned(context.subredditName, opts.username);
             if (rule.author.is_banned !== userIsBanned) {
                 logDebug(rule.verbose_logs, "User banned check failed, skipping rule.", result.verboseLogs);
                 return result;
@@ -843,19 +814,19 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
         }
     }
 
-    if (context && rule.mod_action && opts.participant) {
+    if (rule.mod_action && opts.participant) {
         let modLog: ModAction[] = [];
         if (!rule.mod_action.mod_action_type) {
-            const entries = await context.reddit.getModerationLog({
-                subredditName,
+            const entries = await reddit.getModerationLog({
+                subredditName: context.subredditName,
                 moderatorUsernames: rule.mod_action.moderator_name,
                 limit: 200,
             }).all();
             modLog.push(...entries);
         } else {
             for (const actionType of rule.mod_action.mod_action_type) {
-                const entries = await context.reddit.getModerationLog({
-                    subredditName,
+                const entries = await reddit.getModerationLog({
+                    subredditName: context.subredditName,
                     moderatorUsernames: rule.mod_action.moderator_name,
                     type: actionType,
                     limit: 200,
@@ -879,8 +850,8 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
         }
 
         if (rule.mod_action.still_in_queue !== undefined) {
-            const modQueue = await context.reddit.getModQueue({
-                subreddit: subredditName,
+            const modQueue = await reddit.getModQueue({
+                subreddit: context.subredditName,
                 type: "all",
             }).all();
 
@@ -897,8 +868,8 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
         }
 
         if (rule.mod_action.was_deleted !== undefined) {
-            for (const targetId of _.compact(modLog.map(x => x.target?.id))) {
-                const wasDeleted = await wasThingDeleted(targetId, context);
+            for (const targetId of compact(modLog.map(x => x.target?.id))) {
+                const wasDeleted = await wasThingDeleted(targetId);
                 if (wasDeleted !== rule.mod_action.was_deleted) {
                     logDebug(rule.verbose_logs, `Mod action ${targetId} failed deleted check.`, result.verboseLogs);
                     modLog = modLog.filter(x => x.target?.id !== targetId);
@@ -908,19 +879,22 @@ export async function checkRule (context: TriggerContext | undefined, rule: Resp
             }
         }
 
-        result.modActionDate = modLog[0].createdAt;
-        if (modLog[0].target) {
-            result.modActionTargetPermalink = modLog[0].target.permalink;
-            if (isCommentId(modLog[0].target.id)) {
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        const firstModLogEntry = modLog[0]!;
+
+        result.modActionDate = firstModLogEntry.createdAt;
+        if (firstModLogEntry.target) {
+            result.modActionTargetPermalink = firstModLogEntry.target.permalink;
+            if (isT1(firstModLogEntry.target.id)) {
                 result.modActionTargetKind = "comment";
-            } else if (isLinkId(modLog[0].target.id)) {
+            } else if (isT3(firstModLogEntry.target.id)) {
                 result.modActionTargetKind = "post";
             }
         }
     }
 
-    if (rule.sub_visibility && context) {
-        const subreddit = await context.reddit.getCurrentSubreddit();
+    if (rule.sub_visibility) {
+        const subreddit = await reddit.getCurrentSubreddit();
         if ((rule.sub_visibility === "private" && (subreddit.type !== "private" && subreddit.type !== "employees_only"))
             || (rule.sub_visibility === "restricted" && subreddit.type !== "restricted")
             || (rule.sub_visibility === "public" && (subreddit.type === "private" || subreddit.type === "restricted" || subreddit.type === "employees_only"))) {
@@ -951,7 +925,8 @@ export function meetsNumericThreshold (input: number, threshold: string): boolea
     }
 
     const operator = matches[1];
-    const value = parseInt(matches[2]);
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    const value = parseInt(matches[2]!);
 
     switch (operator) {
         case "":
@@ -988,7 +963,8 @@ export function meetsDateThreshold (input: Date, threshold: string, defaultOpera
     if (!operator && defaultOperator) {
         operator = defaultOperator;
     }
-    const value = parseInt(matches[2]);
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    const value = parseInt(matches[2]!);
     const interval = matches[3];
 
     let comparisonDate: Date | undefined;
@@ -1143,10 +1119,11 @@ function getMatchPlaceholderText (placeholder: string, result: RuleMatchContext)
         return "";
     }
 
-    return thingToMatch[index];
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    return thingToMatch[index]!;
 }
 
-export function applyReplyPlaceholders (input: string, matchedRule: RuleMatchContext, username: string, subredditName: string, flairText: string, settings: AppSettings): string {
+export function applyReplyPlaceholders (input: string, matchedRule: RuleMatchContext, username: string, subredditName: string, flairText: string, appSettings: AppSettings): string {
     let replyMessage = input;
 
     replyMessage = replyMessage.replaceAll("u/{{author}}", `u/${username}`);
@@ -1156,7 +1133,7 @@ export function applyReplyPlaceholders (input: string, matchedRule: RuleMatchCon
 
     let language: Language | undefined;
     if (matchedRule.modActionDate || matchedRule.modActionTargetKind) {
-        language = languageFromString(settings.locale[0]);
+        language = languageFromString(appSettings.locale[0]);
     }
 
     if (matchedRule.modActionDate && language) {
@@ -1167,7 +1144,7 @@ export function applyReplyPlaceholders (input: string, matchedRule: RuleMatchCon
         replyMessage = replyMessage.replaceAll("{{mod_action_target_permalink}}", matchedRule.modActionTargetPermalink);
     }
     if (matchedRule.modActionTargetKind && language) {
-        let targetKind = matchedRule.modActionTargetKind === "post" ? settings.postString : settings.commentString;
+        let targetKind = matchedRule.modActionTargetKind === "post" ? appSettings.postString : appSettings.commentString;
         if (targetKind === undefined || targetKind === "") {
             targetKind = matchedRule.modActionTargetKind === "post" ? language.postWord : language.commentWord;
         }
@@ -1180,14 +1157,14 @@ export function applyReplyPlaceholders (input: string, matchedRule: RuleMatchCon
     return applyMatchPlaceholders(replyMessage, matchedRule);
 }
 
-async function getUserSocialLinksCached (user: User, context: TriggerContext): Promise<UserSocialLink[]> {
+async function getUserSocialLinksCached (user: User): Promise<UserSocialLink[]> {
     const cacheKey = `user-social-links-${user.username}`;
-    const cachedLinks = await context.redis.get(cacheKey);
+    const cachedLinks = await redis.get(cacheKey);
     if (cachedLinks) {
         return JSON.parse(cachedLinks) as UserSocialLink[];
     }
 
     const socialLinks = await user.getSocialLinks();
-    await context.redis.set(cacheKey, JSON.stringify(socialLinks), { expiration: addMinutes(new Date(), 1) });
+    await redis.set(cacheKey, JSON.stringify(socialLinks), { expiration: addMinutes(new Date(), 1) });
     return socialLinks;
 }

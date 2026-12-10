@@ -1,4 +1,4 @@
-import { AppSettingName, AppSettings } from "./settings.js";
+import { AppSettingName, AppSettings } from "./appSettings.js";
 
 test("Settings interface matches enum", () => {
     const enumValues = Object.values(AppSettingName) as string[];

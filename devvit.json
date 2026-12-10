@@ -1,12 +1,108 @@
 {
     "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
     "name": "auto-modmail",
-    "blocks": {
-        "entry": "src/main.ts",
-        "triggers": [
-            "onCommentDelete",
-            "onModMail",
-            "onPostDelete"
-        ]
+    "permissions": {
+        "reddit": true
+    },
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite build --watch"
+    },
+    "server": {
+        "dir": "dist/server",
+        "entry": "index.cjs"
+    },
+    "settings": {
+        "subreddit": {
+            "rules": {
+                "type": "paragraph",
+                "label": "Enter YAML autoresponse rules",
+                "helpText": "Please see documentation here for syntax: https://github.com/fsvreddit/automodmail/blob/main/redditWiki.md",
+                "validationEndpoint": "/internal/validators/validate-rules"
+            },
+            "globalUserIgnoreList": {
+                "type": "string",
+                "label": "User Ignore List",
+                "helpText": "A comma-separated list of usernames that the bot will ignore. Usernames should be entered without /u/ and are not case sensitive.",
+                "defaultValue": "modmail-userinfo"
+            },
+            "backupToWikiPage": {
+                "type": "boolean",
+                "label": "Backup rules to wiki page",
+                "helpText": "Backs up rules to the wiki page 'automodmailrules', visible to subreddit mods only",
+                "defaultValue": false
+            },
+            "signoff": {
+                "type": "paragraph",
+                "label": "Enter text to accompany all autoresponses",
+                "helpText": "It is recommended that you use this to inform your users that the reply was automated.",
+                "defaultValue": "*This is an automatic response. If you need more assistance, please reply to this message and a human moderator will review your request.*"
+            },
+            "includeSignoffForMods": {
+                "type": "boolean",
+                "label": "Include the text configured above when processing actions triggered by mod messages",
+                "helpText": "If this is disabled, the text will only be included when this app is reacting to messages from users.",
+                "defaultValue": true
+            },
+            "secondsDelayBeforeSend": {
+                "type": "number",
+                "label": "Number of seconds to wait before acting on modmails",
+                "helpText": "Acts on modmails after a delay, may be useful if you need other modmail bots to run first.",
+                "defaultValue": 0
+            },
+            "group_LanguageOptions": {
+                "type": "group",
+                "label": "Language Options",
+                "fields": {
+                    "locale": {
+                        "type": "select",
+                        "label": "Language to use for output",
+                        "helpText": "Affects {{mod_action_timespan_to_now}}, {{mod_action_relative_time}} and {{mod_action_target_kind}} placeholders at the present time",
+                        "options": [
+                            { "label": "English (US)", "value": "en" },
+                            { "label": "English (UK)", "value": "enGB" },
+                            { "label": "dansk", "value": "da" },
+                            { "label": "Deutsch", "value": "de" },
+                            { "label": "español", "value": "es" },
+                            { "label": "suomi", "value": "fi" },
+                            { "label": "français", "value": "fr" },
+                            { "label": "hrvatski", "value": "hr" },
+                            { "label": "italiano", "value": "it" },
+                            { "label": "Nederlands", "value": "nl" },
+                            { "label": "Bokmål", "value": "nb" },
+                            { "label": "polski", "value": "pl" },
+                            { "label": "português", "value": "pt" },
+                            { "label": "română", "value": "ro" },
+                            { "label": "русский", "value": "ru" },
+                            { "label": "Svenska", "value": "sv" },
+                            { "label": "Türkçe", "value": "tr" }
+                        ],
+                        "defaultValue": "en",
+                        "validationEndpoint": "/internal/validators/select-field-has-option-chosen"
+                    },
+                    "postString": {
+                        "type": "string",
+                        "label": "Override text for 'post'",
+                        "helpText": "If you prefer to use a different term to the default for the chosen language, enter it here."
+                    },
+                    "commentString": {
+                        "type": "string",
+                        "label": "Override text for 'comment'",
+                        "helpText": "If you prefer to use a different term to the default for the chosen language, enter it here."
+                    }
+                }
+            }
+        }
+    },
+    "triggers": {
+        "onModMail": "/internal/triggers/modmail",
+        "onCommentDelete": "/internal/triggers/comment-delete",
+        "onPostDelete": "/internal/triggers/post-delete"
+    },
+    "scheduler": {
+        "tasks": {
+            "actOnMessageAfterDelay": "/internal/tasks/act-on-message-after-delay",
+            "saveRulesToWikiPage": "/internal/tasks/save-rules-to-wiki-page"
+        }
     }
 }

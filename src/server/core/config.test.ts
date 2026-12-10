@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { parseRules } from "./config.js";
 
 test("Simple valid", () => {
@@ -73,7 +74,7 @@ mute: 28
 ---`;
 
     const rules = parseRules(input);
-    const subject = rules[0].subject;
+    const subject = rules[0]?.subject;
     if (!subject) {
         assert.fail("Subject not defined");
     }
@@ -184,9 +185,11 @@ mute: 28
 ---`;
 
     const rules = parseRules(input);
-    expect(rules[0]["~subject"]).toBeDefined();
-    expect(rules[0]["~subject_options"]).toBeDefined();
-    expect(rules[0]["~subject_options"]?.negate).toBeTruthy();
+
+    const rule = rules[0]!;
+    expect(rule["~subject"]).toBeDefined();
+    expect(rule["~subject_options"]).toBeDefined();
+    expect(rule["~subject_options"]?.negate).toBeTruthy();
 });
 
 test("Negated invalid check on rule", () => {
@@ -212,7 +215,7 @@ mute: 28
 ---`;
 
     const rules = parseRules(input);
-    expect(rules[0].subject).toEqual(["Hello"]);
+    expect(rules[0]?.subject).toEqual(["Hello"]);
 });
 
 test("Search Options (subject)", () => {
@@ -222,11 +225,12 @@ mute: 28
 ---`;
 
     const rules = parseRules(input);
-    expect(rules[0].subject).toEqual(["Hello"]);
-    expect(rules[0].subject_options).toBeDefined();
-    expect(rules[0].subject_options?.search_method).toEqual("regex");
-    expect(rules[0].subject_options?.negate).toBeFalsy();
-    expect(rules[0].subject_options?.case_sensitive).toBeFalsy();
+    const rule = rules[0]!;
+    expect(rule.subject).toEqual(["Hello"]);
+    expect(rule.subject_options).toBeDefined();
+    expect(rule.subject_options?.search_method).toEqual("regex");
+    expect(rule.subject_options?.negate).toBeFalsy();
+    expect(rule.subject_options?.case_sensitive).toBeFalsy();
 });
 
 test("Search Options (body, case_sensitive)", () => {
@@ -236,12 +240,13 @@ mute: 28
 ---`;
 
     const rules = parseRules(input);
-    expect(rules[0].body).toBeDefined();
-    expect(rules[0].body).toEqual(["Hello"]);
-    expect(rules[0].body_options).toBeDefined();
-    expect(rules[0].body_options?.search_method).toEqual("full-exact");
-    expect(rules[0].body_options?.negate).toBeFalsy();
-    expect(rules[0].body_options?.case_sensitive).toBeTruthy();
+    const rule = rules[0]!;
+    expect(rule.body).toBeDefined();
+    expect(rule.body).toEqual(["Hello"]);
+    expect(rule.body_options).toBeDefined();
+    expect(rule.body_options?.search_method).toEqual("full-exact");
+    expect(rule.body_options?.negate).toBeFalsy();
+    expect(rule.body_options?.case_sensitive).toBeTruthy();
 });
 
 test("Search Options (body, case-sensitive)", () => {
@@ -251,12 +256,13 @@ mute: 28
 ---`;
 
     const rules = parseRules(input);
-    expect(rules[0].body).toBeDefined();
-    expect(rules[0].body).toEqual(["Hello"]);
-    expect(rules[0].body_options).toBeDefined();
-    expect(rules[0].body_options?.search_method).toEqual("full-exact");
-    expect(rules[0].body_options?.negate).toBeFalsy();
-    expect(rules[0].body_options?.case_sensitive).toBeTruthy();
+    const rule = rules[0]!;
+    expect(rule.body).toBeDefined();
+    expect(rule.body).toEqual(["Hello"]);
+    expect(rule.body_options).toBeDefined();
+    expect(rule.body_options?.search_method).toEqual("full-exact");
+    expect(rule.body_options?.negate).toBeFalsy();
+    expect(rule.body_options?.case_sensitive).toBeTruthy();
 });
 
 test("Invalid search option", () => {
@@ -282,9 +288,10 @@ mute: 28
 
     const rules = parseRules(input);
 
-    expect(rules[0].author).toBeDefined();
-    expect(rules[0].author?.name_options).toBeDefined();
-    expect(rules[0].author?.name_options?.search_method).toEqual("regex");
+    const rule = rules[0]!;
+    expect(rule.author).toBeDefined();
+    expect(rule.author?.name_options).toBeDefined();
+    expect(rule.author?.name_options?.search_method).toEqual("regex");
 });
 
 test("Negated name", () => {
@@ -297,10 +304,11 @@ mute: 28
 
     const rules = parseRules(input);
 
-    expect(rules[0].author).toBeDefined();
-    expect(rules[0].author?.["~name"]).toEqual(["spez"]);
-    expect(rules[0].author?.["~name_options"]).toBeDefined();
-    expect(rules[0].author?.["~name_options"]?.negate).toBeTruthy();
+    const rule = rules[0]!;
+    expect(rule.author).toBeDefined();
+    expect(rule.author?.["~name"]).toEqual(["spez"]);
+    expect(rule.author?.["~name_options"]).toBeDefined();
+    expect(rule.author?.["~name_options"]?.negate).toBeTruthy();
 });
 
 test("Social links with options", () => {
@@ -313,11 +321,12 @@ mute: 28
 
     const rules = parseRules(input);
 
-    expect(rules[0].author).toBeDefined();
-    expect(rules[0].author?.social_links).toEqual(["twitter.com/spez"]);
-    expect(rules[0].author?.social_links_options).toBeDefined();
-    expect(rules[0].author?.social_links_options?.search_method).toEqual("full-exact");
-    expect(rules[0].author?.social_links_options?.case_sensitive).toBeTruthy();
+    const rule = rules[0]!;
+    expect(rule.author).toBeDefined();
+    expect(rule.author?.social_links).toEqual(["twitter.com/spez"]);
+    expect(rule.author?.social_links_options).toBeDefined();
+    expect(rule.author?.social_links_options?.search_method).toEqual("full-exact");
+    expect(rule.author?.social_links_options?.case_sensitive).toBeTruthy();
 });
 
 test("Negated social links", () => {
@@ -330,10 +339,11 @@ mute: 28
 
     const rules = parseRules(input);
 
-    expect(rules[0].author).toBeDefined();
-    expect(rules[0].author?.["~social_links"]).toEqual(["twitter.com/spez"]);
-    expect(rules[0].author?.["~social_links_options"]).toBeDefined();
-    expect(rules[0].author?.["~social_links_options"]?.negate).toBeTruthy();
+    const rule = rules[0]!;
+    expect(rule.author).toBeDefined();
+    expect(rule.author?.["~social_links"]).toEqual(["twitter.com/spez"]);
+    expect(rule.author?.["~social_links_options"]).toBeDefined();
+    expect(rule.author?.["~social_links_options"]?.negate).toBeTruthy();
 });
 
 test("Both subject and ~subject", () => {
@@ -345,10 +355,11 @@ mute: 28
 
     const rules = parseRules(input);
 
-    expect(rules[0].subject).toEqual(["Hello"]);
-    expect(rules[0].subject_options?.negate).toBeFalsy();
-    expect(rules[0]["~subject"]).toEqual(["Goodbye"]);
-    expect(rules[0]["~subject_options"]?.negate).toBeTruthy();
+    const rule = rules[0]!;
+    expect(rule.subject).toEqual(["Hello"]);
+    expect(rule.subject_options?.negate).toBeFalsy();
+    expect(rule["~subject"]).toEqual(["Goodbye"]);
+    expect(rule["~subject_options"]?.negate).toBeTruthy();
 });
 
 test("Both body and ~body", () => {
@@ -360,10 +371,11 @@ mute: 28
 
     const rules = parseRules(input);
 
-    expect(rules[0].body).toEqual(["Hello"]);
-    expect(rules[0].body_options?.negate).toBeFalsy();
-    expect(rules[0]["~body"]).toEqual(["Goodbye"]);
-    expect(rules[0]["~body_options"]?.negate).toBeTruthy();
+    const rule = rules[0]!;
+    expect(rule.body).toEqual(["Hello"]);
+    expect(rule.body_options?.negate).toBeFalsy();
+    expect(rule["~body"]).toEqual(["Goodbye"]);
+    expect(rule["~body_options"]?.negate).toBeTruthy();
 });
 
 test("Both author name and ~name", () => {
@@ -376,11 +388,12 @@ mute: 28
 
     const rules = parseRules(input);
 
-    expect(rules[0].author).toBeDefined();
-    expect(rules[0].author?.name).toEqual(["spez"]);
-    expect(rules[0].author?.name_options?.negate).toBeFalsy();
-    expect(rules[0].author?.["~name"]).toEqual(["PossibleCrit"]);
-    expect(rules[0].author?.["~name_options"]?.negate).toBeTruthy();
+    const rule = rules[0]!;
+    expect(rule.author).toBeDefined();
+    expect(rule.author?.name).toEqual(["spez"]);
+    expect(rule.author?.name_options?.negate).toBeFalsy();
+    expect(rule.author?.["~name"]).toEqual(["PossibleCrit"]);
+    expect(rule.author?.["~name_options"]?.negate).toBeTruthy();
 });
 
 test("Set Flair", () => {
@@ -395,10 +408,11 @@ mute: 28
 ---`;
 
     const rules = parseRules(input);
-    expect(rules[0].author).toBeDefined();
-    expect(rules[0].author?.set_flair).toBeDefined();
-    expect(rules[0].author?.set_flair?.set_flair_text).toEqual("flairy flair");
-    expect(rules[0].author?.set_flair?.set_flair_css_class).toEqual("user");
+    const rule = rules[0]!;
+    expect(rule.author).toBeDefined();
+    expect(rule.author?.set_flair).toBeDefined();
+    expect(rule.author?.set_flair?.set_flair_text).toEqual("flairy flair");
+    expect(rule.author?.set_flair?.set_flair_css_class).toEqual("user");
 });
 
 test("Action reason with options subject", () => {
@@ -413,9 +427,10 @@ mute: 28
 ---`;
 
     const rules = parseRules(input);
-    expect(rules[0].mod_action).toBeDefined();
-    expect(rules[0].mod_action?.action_reason).toBeDefined();
-    expect(rules[0].mod_action?.action_reason).toEqual(["^Match Thread -"]);
-    expect(rules[0].mod_action?.action_reason_options).toBeDefined();
-    expect(rules[0].mod_action?.action_reason_options?.search_method).toEqual("regex");
+    const rule = rules[0]!;
+    expect(rule.mod_action).toBeDefined();
+    expect(rule.mod_action?.action_reason).toBeDefined();
+    expect(rule.mod_action?.action_reason).toEqual(["^Match Thread -"]);
+    expect(rule.mod_action?.action_reason_options).toBeDefined();
+    expect(rule.mod_action?.action_reason_options?.search_method).toEqual("regex");
 });

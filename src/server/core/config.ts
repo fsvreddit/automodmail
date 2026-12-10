@@ -1,10 +1,25 @@
 /* eslint-disable @stylistic/quote-props */
 /* eslint-disable camelcase */
+import { vi } from "vitest";
+
+vi.hoisted(() => {
+    // @ts-expect-error config stub for tests
+    globalThis.devvit = { config: {} };
+});
+
+vi.mock("@devvit/web/server", () => ({
+    context: {
+        subredditId: "t5_test",
+        subredditName: "BotBouncer",
+    },
+    redis: {},
+}));
+
 import { parseAllDocuments } from "yaml";
 import Ajv, { JSONSchemaType } from "ajv";
 import { dateComparatorPattern, numericComparatorPattern } from "./autoresponder.js";
 import { ModActionType } from "@devvit/public-api";
-import _ from "lodash";
+import { compact } from "./utility.js";
 
 export interface SearchOption {
     search_method?: string;
@@ -350,8 +365,9 @@ function processNode (node: any, nodeName: string) {
         return;
     }
 
-    let properName = matches[1];
-    let searchOptions = matches[2] as string | undefined ?? "";
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    let properName = matches[1]!;
+    let searchOptions = matches[2] ?? "";
     const negate = properName.startsWith("~");
 
     let searchOptionList = searchOptions.split(",").map(x => x.trim());
@@ -404,7 +420,7 @@ export function parseRules (rules?: string): ResponseRule[] {
     }
 
     const documents = parseAllDocuments(rules, { strict: true });
-    const parsedRules = _.compact(documents.map(x => x.toJSON() as ResponseRule | null));
+    const parsedRules = compact(documents.map(x => x.toJSON() as ResponseRule | null));
 
     for (const rule of parsedRules) {
         for (const node in rule) {
@@ -422,7 +438,7 @@ export function parseRules (rules?: string): ResponseRule[] {
         }
     }
 
-    const ajv = new Ajv.default({
+    const ajv = new Ajv({
         coerceTypes: "array",
     });
 

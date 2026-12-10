@@ -1,9 +1,10 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /* eslint-disable vitest/no-conditional-expect */
 /* eslint-disable camelcase */
 import { addDays, addMinutes, addMonths, addWeeks, addYears } from "date-fns";
 import { applyReplyPlaceholders, checkRule, checkTextMatch, meetsDateThreshold, meetsNumericThreshold, RuleMatchContext, type CheckRuleOptions } from "./autoresponder.js";
 import { parseRules } from "./config.js";
-import { AppSettings } from "./settings.js";
+import { AppSettings } from "./appSettings.js";
 
 function createCheckRuleOptions ({
     subject = "",
@@ -221,13 +222,14 @@ mute: 3
 
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
-    const rule = parsedRules[0];
 
-    const resultNotMatching = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "hello and goodbye" }));
+    const rule = parsedRules[0]!;
+
+    const resultNotMatching = await checkRule(rule, createCheckRuleOptions({ subject: "hello and goodbye" }));
     expect(resultNotMatching.ruleMatched).toBeFalsy();
     expect(resultNotMatching.mute).toEqual(3);
 
-    const resultMatching = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "hello and greetings" }));
+    const resultMatching = await checkRule(rule, createCheckRuleOptions({ subject: "hello and greetings" }));
     expect(resultMatching.ruleMatched).toBeTruthy();
     expect(resultMatching.mute).toEqual(3);
 });
@@ -247,8 +249,8 @@ reply: |
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "Verification Request", body: "this is a test" }));
+    const rule = parsedRules[0]!;
+    const ruleResult = await checkRule(rule, createCheckRuleOptions({ subject: "Verification Request", body: "this is a test" }));
 
     expect(ruleResult.ruleMatched).toBeFalsy();
 });
@@ -263,8 +265,8 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "This is a test", body: "message body" }));
+    const rule = parsedRules[0]!;
+    const ruleResult = await checkRule(rule, createCheckRuleOptions({ subject: "This is a test", body: "message body" }));
 
     expect(ruleResult.ruleMatched).toBeTruthy();
 });
@@ -279,8 +281,8 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "message subject", body: "this is a test" }));
+    const rule = parsedRules[0]!;
+    const ruleResult = await checkRule(rule, createCheckRuleOptions({ subject: "message subject", body: "this is a test" }));
 
     expect(ruleResult.ruleMatched).toBeTruthy();
 });
@@ -295,8 +297,8 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "this is a test", body: "this is a test" }));
+    const rule = parsedRules[0]!;
+    const ruleResult = await checkRule(rule, createCheckRuleOptions({ subject: "this is a test", body: "this is a test" }));
 
     expect(ruleResult.ruleMatched).toBeTruthy();
 });
@@ -311,8 +313,8 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "message subject", body: "message body" }));
+    const rule = parsedRules[0]!;
+    const ruleResult = await checkRule(rule, createCheckRuleOptions({ subject: "message subject", body: "message body" }));
 
     expect(ruleResult.ruleMatched).toBeFalsy();
 });
@@ -327,8 +329,8 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "This is a test", body: "message body" }));
+    const rule = parsedRules[0]!;
+    const ruleResult = await checkRule(rule, createCheckRuleOptions({ subject: "This is a test", body: "message body" }));
 
     expect(ruleResult.ruleMatched).toBeFalsy();
 });
@@ -343,8 +345,8 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "message subject", body: "this is a test" }));
+    const rule = parsedRules[0]!;
+    const ruleResult = await checkRule(rule, createCheckRuleOptions({ subject: "message subject", body: "this is a test" }));
 
     expect(ruleResult.ruleMatched).toBeFalsy();
 });
@@ -359,8 +361,8 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "this is a test", body: "this is a test" }));
+    const rule = parsedRules[0]!;
+    const ruleResult = await checkRule(rule, createCheckRuleOptions({ subject: "this is a test", body: "this is a test" }));
 
     expect(ruleResult.ruleMatched).toBeFalsy();
 });
@@ -375,8 +377,8 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "message subject", body: "message body" }));
+    const rule = parsedRules[0]!;
+    const ruleResult = await checkRule(rule, createCheckRuleOptions({ subject: "message subject", body: "message body" }));
 
     expect(ruleResult.ruleMatched).toBeTruthy();
 });
@@ -390,11 +392,11 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult1 = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "message subject", body: "a" }));
+    const rule = parsedRules[0]!;
+    const ruleResult1 = await checkRule(rule, createCheckRuleOptions({ subject: "message subject", body: "a" }));
     expect(ruleResult1.ruleMatched).toBeTruthy();
 
-    const ruleResult2 = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "message subject", body: "abcdef" }));
+    const ruleResult2 = await checkRule(rule, createCheckRuleOptions({ subject: "message subject", body: "abcdef" }));
     expect(ruleResult2.ruleMatched).toBeFalsy();
 });
 
@@ -407,11 +409,11 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult1 = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "message subject", body: "abcdef" }));
+    const rule = parsedRules[0]!;
+    const ruleResult1 = await checkRule(rule, createCheckRuleOptions({ subject: "message subject", body: "abcdef" }));
     expect(ruleResult1.ruleMatched).toBeTruthy();
 
-    const ruleResult2 = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "message subject", body: "a" }));
+    const ruleResult2 = await checkRule(rule, createCheckRuleOptions({ subject: "message subject", body: "a" }));
     expect(ruleResult2.ruleMatched).toBeFalsy();
 });
 
@@ -424,11 +426,11 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult1 = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "a", body: "message body" }));
+    const rule = parsedRules[0]!;
+    const ruleResult1 = await checkRule(rule, createCheckRuleOptions({ subject: "a", body: "message body" }));
     expect(ruleResult1.ruleMatched).toBeTruthy();
 
-    const ruleResult2 = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "abcdef", body: "message body" }));
+    const ruleResult2 = await checkRule(rule, createCheckRuleOptions({ subject: "abcdef", body: "message body" }));
     expect(ruleResult2.ruleMatched).toBeFalsy();
 });
 
@@ -441,11 +443,11 @@ mute: 28
     const parsedRules = parseRules(rules);
     expect(parsedRules.length).toEqual(1);
 
-    const rule = parsedRules[0];
-    const ruleResult1 = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "abcdef", body: "message body" }));
+    const rule = parsedRules[0]!;
+    const ruleResult1 = await checkRule(rule, createCheckRuleOptions({ subject: "abcdef", body: "message body" }));
     expect(ruleResult1.ruleMatched).toBeTruthy();
 
-    const ruleResult2 = await checkRule(undefined, rule, createCheckRuleOptions({ subject: "a", body: "message body" }));
+    const ruleResult2 = await checkRule(rule, createCheckRuleOptions({ subject: "a", body: "message body" }));
     expect(ruleResult2.ruleMatched).toBeFalsy();
 });
 

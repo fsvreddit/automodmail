@@ -81,7 +81,7 @@ export interface ResponseRule {
         is_contributor?: boolean;
         is_moderator?: boolean;
         is_shadowbanned?: boolean;
-        is_banned?: boolean;
+        is_banned?: boolean | "permanent" | "temporary";
         set_flair?: {
             override_flair?: boolean;
             set_flair_text?: string;

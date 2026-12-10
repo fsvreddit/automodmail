@@ -135,6 +135,16 @@ There are also six true/false checks on account properties that may be useful: `
 
 The 'participant' is the user who the modmail thread is about. Most rules will never need to check this value, but it may be useful if you want to define rules that act on replies to previous modmails.
 
+Additionally: the `is_banned` check can be used to check if a ban is temporary or permanent. For example:
+
+    author:
+        is_banned: 'permanent'
+
+or
+
+    author
+        is_banned: 'temporary'
+
 You can also check the account name. `name` matches the user name and supports the same modifiers as `subject` and `body` as mentioned above. For example:
 
     author:

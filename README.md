@@ -10,6 +10,7 @@ For older releases please see the [full change log](https://github.com/fsvreddit
 
 ### v1.11.2
 
+- Add ability to check for temporary vs. permanent bans
 - Fixed an issue with incorrect formatting of username placeholders when formatting URLs for internal mod use
 - Devvit Web migration
 

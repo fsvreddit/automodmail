@@ -7,7 +7,7 @@ import pluralize from "pluralize";
 import markdownEscape from "markdown-escape";
 import json2md from "json2md";
 import escapeStringRegexp from "escape-string-regexp";
-import { hasEventBeenHandled, isBanned, isContributor, isModerator } from "@fsvreddit/fsv-devvit-web-helpers";
+import { hasEventBeenHandled, isContributor, isModerator } from "@fsvreddit/fsv-devvit-web-helpers";
 import { ActOnMessageAfterDelayJobData } from "../tasks";
 
 export const numericComparatorPattern = "^(<|>|<=|>=|=)?\\s?(\\d+)$";
@@ -804,13 +804,29 @@ export async function checkRule (rule: ResponseRule, opts: CheckRuleOptions): Pr
         }
 
         if (rule.author.is_banned !== undefined) {
-            const userIsBanned = await isBanned(context.subredditName, opts.username);
-            if (rule.author.is_banned !== userIsBanned) {
-                logDebug(rule.verbose_logs, "User banned check failed, skipping rule.", result.verboseLogs);
-                return result;
-            } else {
-                logDebug(rule.verbose_logs, "User banned check matched.", result.verboseLogs);
+            const userBanDetails = await reddit.getBannedUsers({
+                subredditName: context.subredditName,
+                username: opts.username,
+            }).all();
+
+            if (typeof rule.author.is_banned === "boolean") {
+                if (rule.author.is_banned !== (userBanDetails.length > 0)) {
+                    logDebug(rule.verbose_logs, "User banned check failed, skipping rule.", result.verboseLogs);
+                    return result;
+                }
             }
+
+            const banIsTemporary = userBanDetails.some(ban => ban.daysLeft !== undefined);
+            if (rule.author.is_banned === "temporary" && !banIsTemporary) {
+                logDebug(rule.verbose_logs, "User is not temporarily banned, skipping rule.", result.verboseLogs);
+                return result;
+            }
+            if (rule.author.is_banned === "permanent" && banIsTemporary) {
+                logDebug(rule.verbose_logs, "User is not permanently banned, skipping rule.", result.verboseLogs);
+                return result;
+            }
+
+            logDebug(rule.verbose_logs, "User banned check matched.", result.verboseLogs);
         }
     }
 
